@@ -3,8 +3,10 @@ module github.com/decentralized-task-board/decentralized-task-board
 go 1.27.4
 
 require (
+	github.com/coder/websocket v1.8.15
 	github.com/libp2p/go-libp2p v0.52.0
 	github.com/multiformats/go-multiaddr v0.16.1
+	golang.org/x/time v0.16.0
 	modernc.org/sqlite v1.64.0
 )
 
@@ -94,7 +96,6 @@ require (
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/telemetry v0.0.0-20261111153349-cdaf7e97dd7b // indirect
 	golang.org/x/text v0.44.0 // indirect
-	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.52.1-0.20261106145633-d407941a339a // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	lukechampine.com/blake3 v1.4.1 // indirect
