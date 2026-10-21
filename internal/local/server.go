@@ -44,7 +44,9 @@ func New(ctx context.Context, n *network.Node, s *store.Store, origin string, as
 	api := &Server{ctx: ctx, node: n, store: s, log: log, origin: u, token: base64.RawURLEncoding.EncodeToString(secret), files: assets, requests: rate.NewLimiter(100, 200), sockets: make(chan struct{}, 32)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { respond(w, map[string]bool{"ok": true}) })
-	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) { respond(w, map[string]string{"token": api.token, "id": api.node.ID()}) })
+	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
+		respond(w, map[string]string{"token": api.token, "id": api.node.ID()})
+	})
 	mux.HandleFunc("GET /api/socket", api.socket)
 	mux.HandleFunc("GET /api/status", api.authorized(api.status))
 	mux.HandleFunc("POST /api/boards", api.authorized(api.create))
