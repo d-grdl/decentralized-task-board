@@ -10,7 +10,7 @@ import (
 )
 
 func TestOriginAndSessionBoundary(t *testing.T) {
-	handler, err := New(context.Background(), nil, nil, "http://127.0.0.1:7630", fstest.MapFS{}, slog.Default())
+	handler, err := New(context.Background(), nil, nil, "http://127.0.0.1:7630", "", fstest.MapFS{}, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}

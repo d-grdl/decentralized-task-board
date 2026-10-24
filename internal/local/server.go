@@ -3,6 +3,7 @@ package local
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
@@ -32,7 +33,7 @@ type Server struct {
 	sockets  chan struct{}
 }
 
-func New(ctx context.Context, n *network.Node, s *store.Store, origin string, assets fs.FS, log *slog.Logger) (http.Handler, error) {
+func New(ctx context.Context, n *network.Node, s *store.Store, origin, adminPassword string, assets fs.FS, log *slog.Logger) (http.Handler, error) {
 	u, err := url.Parse(origin)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
 		return nil, errors.New("DTB_ORIGIN must be an http(s) origin with no path")
@@ -42,6 +43,7 @@ func New(ctx context.Context, n *network.Node, s *store.Store, origin string, as
 		return nil, err
 	}
 	api := &Server{ctx: ctx, node: n, store: s, log: log, origin: u, token: base64.RawURLEncoding.EncodeToString(secret), files: assets, requests: rate.NewLimiter(100, 200), sockets: make(chan struct{}, 32)}
+	passwordHash := sha256.Sum256([]byte(adminPassword))
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { respond(w, map[string]bool{"ok": true}) })
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
@@ -74,13 +76,22 @@ func New(ctx context.Context, n *network.Node, s *store.Store, origin string, as
 			http.Error(w, "rate limited", http.StatusTooManyRequests)
 			return
 		}
+		if adminPassword != "" && r.URL.Path != "/healthz" && r.URL.Path != "/api/socket" {
+			user, secret, valid := r.BasicAuth()
+			provided := sha256.Sum256([]byte(secret))
+			if !valid || user != "admin" || subtle.ConstantTimeCompare(provided[:], passwordHash[:]) != 1 {
+				w.Header().Set("WWW-Authenticate", "Basic realm=\"Task Board\", charset=\"UTF-8\"")
+				http.Error(w, "local admin credentials required", http.StatusUnauthorized)
+				return
+			}
+		}
 		mux.ServeHTTP(w, r)
 	}), nil
 }
 
 func (s *Server) authorized(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+s.token)) != 1 {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-DTB-Session")), []byte(s.token)) != 1 {
 			http.Error(w, "local session required", http.StatusUnauthorized)
 			return
 		}

@@ -94,6 +94,9 @@ func (n *Node) accept(ctx context.Context, stream p2p.Stream) (string, error) {
 		return "", store.ErrAccess
 	}
 	board := frame.Grant.Board
+	if _, err := wire.Owner(board); err != nil {
+		return "", store.ErrAccess
+	}
 	roster, _, err := n.store.Roster(ctx, board)
 	if err != nil {
 		return board, err

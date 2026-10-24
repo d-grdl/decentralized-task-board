@@ -167,6 +167,12 @@ func (n *Node) Import(ctx context.Context, invite wire.Invitation) (string, erro
 	// Include the locally addressed proof even if absent from the roster.
 	grants := []wire.Grant{g}
 	for _, other := range invite.Roster {
+		if other.Board != g.Board {
+			return "", store.ErrAccess
+		}
+		if err := other.Verify(); err != nil {
+			return "", err
+		}
 		if other.Member != g.Member {
 			grants = append(grants, other)
 		}

@@ -72,7 +72,18 @@ func run(parent context.Context, log *slog.Logger) error {
 	}
 	address := env("DTB_HTTP", "127.0.0.1:7630")
 	origin := env("DTB_ORIGIN", "http://"+address)
-	handler, err := local.New(ctx, node, db, origin, assets, log)
+	adminPassword := os.Getenv("DTB_ADMIN_PASSWORD")
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return err
+	}
+	if ip := net.ParseIP(host); (ip == nil || !ip.IsLoopback()) && len(adminPassword) < 16 {
+		return errors.New("DTB_HTTP on a non-loopback address requires DTB_ADMIN_PASSWORD with at least 16 characters")
+	}
+	if adminPassword != "" && len(adminPassword) < 16 {
+		return errors.New("DTB_ADMIN_PASSWORD must contain at least 16 characters")
+	}
+	handler, err := local.New(ctx, node, db, origin, adminPassword, assets, log)
 	if err != nil {
 		return err
 	}
