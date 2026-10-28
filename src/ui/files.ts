@@ -18,7 +18,10 @@ export function exportBoard(model: BoardModel, kind: 'readable' | 'copy') {
     download(stem + '.json', { format: 'dtb-readable-v1', board })
   } else {
     const data = Y.encodeStateAsUpdate(model.doc)
-    if (data.byteLength > MAX_UPDATE) throw new Error('The board is too large for a portable copy. Use a JSON export or back up the instance data directory.')
+    if (data.byteLength > MAX_UPDATE)
+      throw new Error(
+        'The board is too large for a portable copy. Use a JSON export or back up the instance data directory.',
+      )
     download(stem + '.dtb.json', { format: 'dtb-copy-v1', update: encode(data) })
   }
 }
@@ -26,8 +29,11 @@ export function exportBoard(model: BoardModel, kind: 'readable' | 'copy') {
 export async function importSnapshot(file: File) {
   if (file.size > 190 * 1024) throw new Error('This file exceeds the portable copy size limit.')
   let payload: { format?: unknown; update?: unknown } | undefined
-  try { payload = JSON.parse(await file.text()) as typeof payload }
-  catch { throw new Error('The file is not valid JSON.') }
+  try {
+    payload = JSON.parse(await file.text()) as typeof payload
+  } catch {
+    throw new Error('The file is not valid JSON.')
+  }
   if (payload?.format !== 'dtb-copy-v1' || typeof payload.update !== 'string') {
     throw new Error('Select a Decentralized Task Board portable copy.')
   }

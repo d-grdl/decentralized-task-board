@@ -32,7 +32,7 @@ export async function getSession(fresh = false) {
   if (session && !fresh) return session
   const response = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw new Error('Cannot reach the local service.')
-  session = await response.json() as NonNullable<typeof session>
+  session = (await response.json()) as NonNullable<typeof session>
   return session
 }
 
@@ -40,8 +40,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   const run = async (fresh: boolean) => {
     const { token } = await getSession(fresh)
     return fetch('/api/' + path, {
-      method, signal: AbortSignal.timeout(8000),
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      method,
+      signal: AbortSignal.timeout(8000),
+      headers: { 'X-DTB-Session': token, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   }
@@ -51,4 +52,4 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   return response.json() as Promise<T>
 }
 
-export const errorText = (error: unknown) => error instanceof Error ? error.message : String(error)
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))

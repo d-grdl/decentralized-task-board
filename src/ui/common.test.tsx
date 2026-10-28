@@ -11,11 +11,17 @@ it('edits board settings through labeled controls', async () => {
   await user.type(screen.getByLabelText('Board name'), 'Maintenance')
   await user.type(screen.getByLabelText('Description'), 'Weekly operations')
   await user.click(screen.getByRole('button', { name: 'Save board' }))
-  expect(save).toHaveBeenCalledWith({ title: 'Maintenance', description: 'Weekly operations', color: defaultColor })
+  expect(save).toHaveBeenCalledWith({
+    title: 'Maintenance',
+    description: 'Weekly operations',
+    color: defaultColor,
+  })
 })
 
-it('renders Markdown without introducing HTML, navigation, or remote images', () => {
-  const { container } = render(<Markdown value="**Visible** <script>bad</script> ![tracker](https://invalid.test/a) [link](javascript:alert%281%29)" />)
-  expect(screen.getByText('Visible').tagName).toBe('STRONG')
+it('renders Markdown without introducing HTML, navigation, or remote images', async () => {
+  const { container } = render(
+    <Markdown value="**Visible** <script>bad</script> ![tracker](https://invalid.test/a) [link](javascript:alert%281%29)" />,
+  )
+  expect((await screen.findByText('Visible', { selector: 'strong' })).tagName).toBe('STRONG')
   expect(container.querySelector('script,img,a')).toBeNull()
 })

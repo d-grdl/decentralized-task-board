@@ -30,7 +30,7 @@ export function encode(data: Uint8Array) {
   return btoa(binary)
 }
 
-export const decode = (data: string) => Uint8Array.from(atob(data), c => c.charCodeAt(0))
+export const decode = (data: string) => Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
 
 export class LocalBoard {
   readonly doc = new Y.Doc()
@@ -45,7 +45,10 @@ export class LocalBoard {
   private listeners = new Set<() => void>()
   readonly ready: Promise<void>
 
-  constructor(readonly id: string, identity: string) {
+  constructor(
+    readonly id: string,
+    identity: string,
+  ) {
     this.model = new BoardModel(this.doc, identity)
     this.provider = new IndexeddbPersistence('dtb-board-v1:' + identity + ':' + id, this.doc)
     // The provider's public readiness promise only resolves on success.
@@ -53,12 +56,15 @@ export class LocalBoard {
   }
 
   private async restore(identity: string) {
-    const opening = openOutbox(identity).then(db => {
+    const opening = openOutbox(identity).then((db) => {
       if (this.closed) db.close()
       return db
     })
-    const [db] = await Promise.all([opening, this.provider.whenSynced]).catch(async error => {
-      void opening.then(connection => connection.close(), () => {})
+    const [db] = await Promise.all([opening, this.provider.whenSynced]).catch(async (error) => {
+      void opening.then(
+        (connection) => connection.close(),
+        () => {},
+      )
       throw error
     })
     if (this.closed) return
@@ -95,11 +101,15 @@ export class LocalBoard {
   }
 
   async settled() {
-    if (this.activeWrites) await new Promise<void>(resolve => {
-      const unsubscribe = this.subscribe(() => {
-        if (!this.activeWrites) { unsubscribe(); resolve() }
+    if (this.activeWrites)
+      await new Promise<void>((resolve) => {
+        const unsubscribe = this.subscribe(() => {
+          if (!this.activeWrites) {
+            unsubscribe()
+            resolve()
+          }
+        })
       })
-    })
     if (this.writeError) throw new Error(this.writeError)
   }
 
@@ -113,7 +123,9 @@ export class LocalBoard {
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
-    return () => { this.listeners.delete(listener) }
+    return () => {
+      this.listeners.delete(listener)
+    }
   }
 
   status = () => this.snapshot

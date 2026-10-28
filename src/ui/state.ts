@@ -21,29 +21,38 @@ interface WorkspaceState {
   setProfile: (name: string, avatar: string) => void
 }
 
-export const useWorkspace = create<WorkspaceState>()(persist(
-  (set) => ({
-    selected: '',
-    identity: '',
-    boards: [],
-    theme: 'light',
-    name: '',
-    avatar: '',
-    select: selected => set({ selected }),
-    setCatalog: (identity, remote) => set(state => {
-      if (state.identity && state.identity !== identity) return state
-      const boards = remote.map(board => ({ ...board, meta: state.boards.find(old => old.id === board.id)?.meta }))
-      return {
-        identity,
-        boards,
-        selected: boards.some(board => board.id === state.selected) ? state.selected : boards[0]?.id ?? '',
-      }
+export const useWorkspace = create<WorkspaceState>()(
+  persist(
+    (set) => ({
+      selected: '',
+      identity: '',
+      boards: [],
+      theme: 'light',
+      name: '',
+      avatar: '',
+      select: (selected) => set({ selected }),
+      setCatalog: (identity, remote) =>
+        set((state) => {
+          if (state.identity && state.identity !== identity) return state
+          const boards = remote.map((board) => ({
+            ...board,
+            meta: state.boards.find((old) => old.id === board.id)?.meta,
+          }))
+          return {
+            identity,
+            boards,
+            selected: boards.some((board) => board.id === state.selected)
+              ? state.selected
+              : (boards[0]?.id ?? ''),
+          }
+        }),
+      setMeta: (id, meta) =>
+        set((state) => ({
+          boards: state.boards.map((board) => (board.id === id ? { ...board, meta } : board)),
+        })),
+      setTheme: (theme) => set({ theme }),
+      setProfile: (name, avatar) => set({ name, avatar }),
     }),
-    setMeta: (id, meta) => set(state => ({
-      boards: state.boards.map(board => board.id === id ? { ...board, meta } : board),
-    })),
-    setTheme: theme => set({ theme }),
-    setProfile: (name, avatar) => set({ name, avatar }),
-  }),
-  { name: 'dtb-workspace-v1' },
-))
+    { name: 'dtb-workspace-v1' },
+  ),
+)

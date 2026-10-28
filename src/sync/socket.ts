@@ -3,11 +3,16 @@ import { errorText, getSession } from './api'
 import { decode, encode, MAX_UPDATE, openOutbox, replayOrigin } from './persistence'
 import type { LocalBoard } from './persistence'
 
-export type Connection = { phase: 'connecting' | 'online' | 'offline'; pending: number; error: string; loaded: boolean }
+export type Connection = {
+  phase: 'connecting' | 'online' | 'offline'
+  pending: number
+  error: string
+  loaded: boolean
+}
 type Reply = { entries?: { cursor: number; data: string }[]; error?: string }
 
 function sleep(ms: number, signal: AbortSignal) {
-  return new Promise<void>(resolve => {
+  return new Promise<void>((resolve) => {
     const finish = () => {
       clearTimeout(timer)
       signal.removeEventListener('abort', finish)
@@ -19,7 +24,12 @@ function sleep(ms: number, signal: AbortSignal) {
   })
 }
 
-function waitSocket<T>(socket: WebSocket, event: 'open' | 'message', parse: (event: Event) => T, send?: () => void) {
+function waitSocket<T>(
+  socket: WebSocket,
+  event: 'open' | 'message',
+  parse: (event: Event) => T,
+  send?: () => void,
+) {
   return new Promise<T>((resolve, reject) => {
     const finish = () => {
       clearTimeout(timer)
@@ -27,20 +37,36 @@ function waitSocket<T>(socket: WebSocket, event: 'open' | 'message', parse: (eve
       socket.removeEventListener('close', failed)
       socket.removeEventListener('error', failed)
     }
-    const failed = () => { finish(); reject(new Error('Local WebSocket disconnected.')) }
+    const failed = () => {
+      finish()
+      reject(new Error('Local WebSocket disconnected.'))
+    }
     const handle = (received: Event) => {
       finish()
-      try { resolve(parse(received)) } catch (error) { reject(error) }
+      try {
+        resolve(parse(received))
+      } catch (error) {
+        reject(error)
+      }
     }
     const timer = setTimeout(failed, 7000)
     socket.addEventListener(event, handle, { once: true })
     socket.addEventListener('close', failed, { once: true })
     socket.addEventListener('error', failed, { once: true })
-    try { send?.() } catch (error) { finish(); reject(error) }
+    try {
+      send?.()
+    } catch (error) {
+      finish()
+      reject(error)
+    }
   })
 }
 
-export function connect(board: LocalBoard | undefined, identity: string, status: (connection: Connection) => void) {
+export function connect(
+  board: LocalBoard | undefined,
+  identity: string,
+  status: (connection: Connection) => void,
+) {
   const controller = new AbortController()
   let socket: WebSocket | undefined
   let cursor = 0
@@ -61,7 +87,10 @@ export function connect(board: LocalBoard | undefined, identity: string, status:
           try {
             pending = await db.count('pending')
             const session = await getSession(true)
-            if (session.id !== identity) throw new Error('This address now serves a different instance. Open the original address to sync these edits.')
+            if (session.id !== identity)
+              throw new Error(
+                'This address now serves a different instance. Open the original address to sync these edits.',
+              )
             if (controller.signal.aborted) return
             const url = new URL('/api/socket', window.location.href)
             url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -70,9 +99,13 @@ export function connect(board: LocalBoard | undefined, identity: string, status:
             await waitSocket(connection, 'open', () => {})
             cursor = 0
             delay = 450
-            const rpc = (request: object) => waitSocket(connection, 'message',
-              event => JSON.parse((event as MessageEvent<string>).data) as Reply,
-              () => connection.send(JSON.stringify(request)))
+            const rpc = (request: object) =>
+              waitSocket(
+                connection,
+                'message',
+                (event) => JSON.parse((event as MessageEvent<string>).data) as Reply,
+                () => connection.send(JSON.stringify(request)),
+              )
             let documentError = ''
             let after = 0
             while (!controller.signal.aborted) {
@@ -85,7 +118,7 @@ export function connect(board: LocalBoard | undefined, identity: string, status:
                 entry = await entry.continue()
               }
               await read.done
-              after = entry ? batch.at(-1)?.key ?? 0 : 0
+              after = entry ? (batch.at(-1)?.key ?? 0) : 0
               for (const item of batch) {
                 if (controller.signal.aborted) break
                 if (item.update.length > MAX_UPDATE) {
@@ -102,8 +135,12 @@ export function connect(board: LocalBoard | undefined, identity: string, status:
                 if (reply.error) syncError = reply.error
                 else {
                   for (const entry of reply.entries ?? []) {
-                    try { Y.applyUpdate(board.doc, decode(entry.data), replayOrigin) }
-                    catch { documentError = 'A received update could not be read. Some board content may be unavailable.' }
+                    try {
+                      Y.applyUpdate(board.doc, decode(entry.data), replayOrigin)
+                    } catch {
+                      documentError =
+                        'A received update could not be read. Some board content may be unavailable.'
+                    }
                     cursor = entry.cursor
                   }
                   more = (reply.entries?.length ?? 0) === 4
@@ -132,5 +169,8 @@ export function connect(board: LocalBoard | undefined, identity: string, status:
 
   publish('connecting')
   void run()
-  return () => { controller.abort(); socket?.close() }
+  return () => {
+    controller.abort()
+    socket?.close()
+  }
 }
