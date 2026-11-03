@@ -1,0 +1,11 @@
+.git
+node_modules
+web/dist
+data
+test-results
+playwright-report
+coverage
+*.exe
+taskboard
+.env
+docs

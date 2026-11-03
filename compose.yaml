@@ -1,0 +1,58 @@
+x-instance: &instance
+  build: .
+  image: decentralized-task-board:local
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  healthcheck:
+    test: ["CMD-SHELL", "wget -q -O /dev/null --header \"Host: $${DTB_ORIGIN#http://}\" http://127.0.0.1:7630/healthz"]
+    interval: 15s
+    timeout: 3s
+    retries: 3
+
+x-environment: &environment
+  DTB_HTTP: "0.0.0.0:7630"
+  DTB_P2P: "/ip4/0.0.0.0/tcp/7631"
+
+services:
+  a:
+    <<: *instance
+    environment:
+      <<: *environment
+      DTB_ORIGIN: "http://127.0.0.1:7630"
+      DTB_ADMIN_PASSWORD: "${DTB_PASSWORD_A:?Set DTB_PASSWORD_A in .env}"
+    ports:
+      - "127.0.0.1:7630:7630"
+    volumes:
+      - a-data:/data
+  b:
+    <<: *instance
+    environment:
+      <<: *environment
+      DTB_ORIGIN: "http://127.0.0.1:7640"
+      DTB_ADMIN_PASSWORD: "${DTB_PASSWORD_B:?Set DTB_PASSWORD_B in .env}"
+    ports:
+      - "127.0.0.1:7640:7630"
+    volumes:
+      - b-data:/data
+  c:
+    <<: *instance
+    environment:
+      <<: *environment
+      DTB_ORIGIN: "http://127.0.0.1:7650"
+      DTB_ADMIN_PASSWORD: "${DTB_PASSWORD_C:?Set DTB_PASSWORD_C in .env}"
+    ports:
+      - "127.0.0.1:7650:7630"
+    volumes:
+      - c-data:/data
+
+volumes:
+  a-data:
+  b-data:
+  c-data:

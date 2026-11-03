@@ -1,0 +1,63 @@
+name: Verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check Go formatting
+        shell: pwsh
+        run: |
+          $changes = gofmt -l cmd internal web
+          if ($changes) { $changes; exit 1 }
+      - run: go vet ./cmd/... ./internal/... ./web
+      - run: go test ./cmd/... ./internal/... ./web
+      - if: runner.os == 'Linux'
+        run: go test -race ./internal/...
+
+  workspace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: go build -trimpath -o taskboard ./cmd/taskboard
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate demo credentials
+        run: |
+          for replica in A B C; do
+            echo "DTB_PASSWORD_${replica}=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          done
+      - run: docker compose config --quiet
+      - run: docker compose up --build --wait
+      - if: always()
+        run: docker compose down
