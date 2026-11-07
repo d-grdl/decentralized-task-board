@@ -51,6 +51,8 @@ Open A at http://127.0.0.1:7630, B at http://127.0.0.1:7640 and C at http://127.
 
 The same workflow runs without containers. [Three native instances](docs/deployment.md#local-multi-instance-demonstration)
 
+For keyboard movement, focus the task or column handle. Press Space or Enter to grab, the arrow keys to pick a destination, and Space or Enter to drop. Press Escape to cancel.
+
 ## Offline editing and recovery
 
 Open each board once before taking the browser offline. The service worker caches the production shell, while IndexedDB keeps the Yjs document and queues edits. Wait for **Browser ready** before closing after an edit. The local service acknowledges updates after SQLite commit and forwards the durable log independently of the browser.

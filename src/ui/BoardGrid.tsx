@@ -1,23 +1,16 @@
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
   PointerSensor,
   closestCenter,
   pointerWithin,
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import type {
-  CollisionDetection,
-  DragEndEvent,
-  DragStartEvent,
-  KeyboardCoordinateGetter,
-} from '@dnd-kit/core'
+import type { CollisionDetection, DragEndEvent, DragStartEvent } from '@dnd-kit/core'
 import {
   SortableContext,
   horizontalListSortingStrategy,
-  sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
@@ -35,6 +28,8 @@ import { useState } from 'react'
 import type { BoardModel } from '../model/board'
 import type { Column, Task } from '../model/types'
 import { displayPeer } from './common'
+import { useKeyboardDrag } from './keyboardDrag'
+import type { KeyboardDrag } from './keyboardDrag'
 
 const detect: CollisionDetection = (args) => {
   const kind = args.active.data.current?.kind
@@ -50,33 +45,6 @@ const detect: CollisionDetection = (args) => {
         Number(b.data?.droppableContainer.data.current?.kind === 'column'),
     )
   return closestCenter(eligible)
-}
-
-const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
-  const { active, collisionRect, droppableContainers, droppableRects, over } = args.context
-  const horizontal = event.code === 'ArrowLeft' || event.code === 'ArrowRight'
-  if (!horizontal) {
-    if (active?.data.current?.kind !== 'column') return sortableKeyboardCoordinates(event, args)
-    return
-  }
-  if (!active || !collisionRect) return
-  event.preventDefault()
-  const column = over?.data.current?.column ?? active.data.current?.column
-  const lanes = droppableContainers
-    .getEnabled()
-    .flatMap((lane) => {
-      const rect = droppableRects.get(lane.id)
-      return lane.data.current?.kind === 'column' && rect ? [{ lane, rect }] : []
-    })
-    .sort((a, b) => a.rect.left - b.rect.left)
-  const index = lanes.findIndex(({ lane }) => lane.data.current?.column === column)
-  if (index < 0) return
-  const target = lanes[index + (event.code === 'ArrowRight' ? 1 : -1)]?.rect
-  if (!target) return
-  return {
-    x: target.left + (target.width - collisionRect.width) / 2,
-    y: target.top + (target.height - collisionRect.height) / 2,
-  }
 }
 
 function TaskPreview({
@@ -146,11 +114,13 @@ function Card({
   names,
   open,
   locked,
+  keyboard,
 }: {
   task: Task
   names: Record<string, string>
   open: () => void
   locked: boolean
+  keyboard: KeyboardDrag
 }) {
   const drag = useSortable({
     id: 'task:' + task.id,
@@ -159,7 +129,11 @@ function Card({
   })
   return (
     <article
-      className={'task ' + (drag.isDragging ? 'dragging' : '')}
+      className={
+        'task ' +
+        (drag.isDragging ? 'dragging' : '') +
+        (keyboard.target?.before === task.id && keyboard.target.id !== task.id ? ' drop-target' : '')
+      }
       ref={drag.setNodeRef}
       style={{ transform: CSS.Transform.toString(drag.transform), transition: drag.transition }}
     >
@@ -170,6 +144,7 @@ function Card({
           type="button"
           {...drag.attributes}
           {...drag.listeners}
+          {...keyboard.bindings('task', task.id, task.column)}
           aria-label={'Move ' + task.title}
         >
           <GripVertical size={15} />
@@ -189,6 +164,7 @@ function Lane({
   edit,
   add,
   locked,
+  keyboard,
 }: {
   column: Column
   tasks: Task[]
@@ -198,6 +174,7 @@ function Lane({
   open: (task: string) => void
   edit: () => void
   add: () => void
+  keyboard: KeyboardDrag
 }) {
   const drag = useSortable({
     id: 'col:' + column.id,
@@ -205,7 +182,11 @@ function Lane({
   })
   return (
     <section
-      className={'lane' + (drag.isOver ? ' drop-target' : '') + (drag.isDragging ? ' dragging' : '')}
+      className={
+        'lane' +
+        (drag.isOver || keyboard.target?.column === column.id ? ' drop-target' : '') +
+        (drag.isDragging ? ' dragging' : '')
+      }
       aria-label={column.title}
       ref={drag.setNodeRef}
       style={{ transform: CSS.Transform.toString(drag.transform), transition: drag.transition }}
@@ -216,6 +197,7 @@ function Lane({
           ref={drag.setActivatorNodeRef}
           {...drag.attributes}
           {...drag.listeners}
+          {...keyboard.bindings('column', column.id, column.id)}
           aria-label={'Reorder ' + column.title}
         >
           <GripVertical size={16} />
@@ -239,7 +221,14 @@ function Lane({
           strategy={verticalListSortingStrategy}
         >
           {tasks.map((task) => (
-            <Card key={task.id} task={task} names={names} open={() => open(task.id)} locked={locked} />
+            <Card
+              key={task.id}
+              task={task}
+              names={names}
+              open={() => open(task.id)}
+              locked={locked}
+              keyboard={keyboard}
+            />
           ))}
         </SortableContext>
         {!tasks.length && <div className="drop-hint">{total ? 'No matching tasks' : 'No tasks yet'}</div>}
@@ -277,10 +266,8 @@ export function BoardGrid({
   edit: (column: string) => void
   addColumn: () => void
 }) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates, scrollBehavior: 'auto' }),
-  )
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }))
+  const keyboard = useKeyboardDrag(model, columns, tasks)
   const [active, setActive] = useState<string>()
   const [movingColumn, setMovingColumn] = useState<string>()
   const movedTask = tasks.find((task) => task.id === active)
@@ -290,6 +277,7 @@ export function BoardGrid({
     setMovingColumn(undefined)
   }
   const start = ({ active }: DragStartEvent) => {
+    keyboard.reset()
     if (active.data.current?.kind === 'column') setMovingColumn(active.data.current.id as string)
     else setActive(active.data.current?.id as string | undefined)
   }
@@ -315,6 +303,12 @@ export function BoardGrid({
       onDragEnd={end}
       onDragCancel={reset}
     >
+      <p className="sr-only" id={keyboard.instructions}>
+        Grab with Enter or Space. Move with arrow keys. Drop with Enter or Space. Cancel with Escape.
+      </p>
+      <p className="sr-only" role="status">
+        {keyboard.announcement}
+      </p>
       <div className="lanes">
         <SortableContext
           items={columns.map((column) => 'col:' + column.id)}
@@ -327,6 +321,7 @@ export function BoardGrid({
               tasks={tasks.filter((task) => task.column === column.id)}
               total={all.filter((task) => task.column === column.id).length}
               locked={locked}
+              keyboard={keyboard}
               names={names}
               open={open}
               add={() => add(column.id)}

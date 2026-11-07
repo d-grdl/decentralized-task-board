@@ -184,6 +184,7 @@ test('pointer drag, keyboard drag, search, archive, and portable copy work in th
     expect((await fetch(instance.url + '/api/session')).status).toBe(401)
     await page.goto(instance.url)
     await createBoard(page, 'Drag and recovery')
+    await expect(page.getByRole('button', { name: 'Local service online', exact: true })).toBeVisible()
     await addTask(page, 'Drag this task', 'To do', 'High')
     await addTask(page, 'Keep this task', 'To do', 'Low')
     const grip = page.getByRole('button', { name: 'Move Drag this task' })
@@ -207,6 +208,22 @@ test('pointer drag, keyboard drag, search, archive, and portable copy work in th
     await expect
       .poll(async () => (await snapshot(page)).columns.slice(0, 2).map((column) => column.title))
       .toEqual(['In progress', 'To do'])
+    for (const [key, destination] of [
+      ['ArrowRight', 'To do'],
+      ['ArrowLeft', 'In progress'],
+    ]) {
+      const taskHandle = page.getByRole('button', { name: 'Move Drag this task', exact: true })
+      await taskHandle.focus()
+      await page.keyboard.press('Space')
+      await expect(taskHandle).toHaveAttribute('aria-pressed', 'true')
+      await page.keyboard.press(key)
+      await page.keyboard.press('Space')
+      await expect(
+        page
+          .getByRole('region', { name: destination, exact: true })
+          .getByRole('button', { name: 'Drag this task', exact: true }),
+      ).toBeVisible()
+    }
     await page.getByLabel('Search tasks').fill('Keep')
     await expect(target.getByRole('button', { name: 'Drag this task', exact: true })).toHaveCount(0)
     await page.getByLabel('Search tasks').clear()

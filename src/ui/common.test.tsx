@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { BoardForm, Markdown } from './common'
@@ -19,9 +19,12 @@ it('edits board settings through labeled controls', async () => {
 })
 
 it('renders Markdown without introducing HTML, navigation, or remote images', async () => {
-  const { container } = render(
-    <Markdown value="**Visible** <script>bad</script> ![tracker](https://invalid.test/a) [link](javascript:alert%281%29)" />,
-  )
-  expect((await screen.findByText('Visible', { selector: 'strong' })).tagName).toBe('STRONG')
-  expect(container.querySelector('script,img,a')).toBeNull()
+  await import('react-markdown')
+  await act(async () => {
+    render(
+      <Markdown value="**Visible** <script>bad</script> ![tracker](https://invalid.test/a) [link](javascript:alert%281%29)" />,
+    )
+  })
+  expect(screen.getByText('Visible', { selector: 'strong' })).toBeInTheDocument()
+  expect(document.querySelector('.markdown script, .markdown img, .markdown a')).toBeNull()
 })
